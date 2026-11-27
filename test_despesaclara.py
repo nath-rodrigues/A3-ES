@@ -372,3 +372,31 @@ def test_fluxo_completo_do_csv_ao_relatorio(tmp_path, monkeypatch, capsys):
         "Ministério da Educação", "1000,50", "900,00", "600,25"
     ]
     assert "R$ 1.000,50" in capsys.readouterr().out
+
+# ==========================================================================
+# Padrões de projeto (Sprint 4)
+# Não ligados a critérios de aceitação: conferem a estrutura dos padrões.
+# ==========================================================================
+def test_padrao_chain_cadeia_para_na_primeira_regra_que_falha(tmp_path):
+    """Chain of Responsibility: a extensão errada barra o arquivo antes de
+    qualquer outra regra (o arquivo nem chega a ser procurado)."""
+    with pytest.raises(dc.ArquivoInvalido) as erro:
+        dc.montar_cadeia_validacao().validar(str(tmp_path / "nao_existe.txt"))
+    assert ".csv" in str(erro.value)
+
+
+def test_padrao_chain_aceita_nova_regra_sem_mexer_nas_outras(tmp_path):
+    """Chain of Responsibility: uma regra nova entra no fim da cadeia."""
+
+    class RegraSempreFalha(dc.RegraValidacao):
+        def _verificar(self, caminho):
+            raise dc.ArquivoInvalido("regra extra")
+
+    caminho = _criar_csv(tmp_path / "ok.csv", COLUNAS_OBRIGATORIAS)
+    cadeia = dc.montar_cadeia_validacao()
+    cadeia.encadear(dc.RegraArquivoExiste()).encadear(
+        dc.RegraColunasObrigatorias()
+    ).encadear(RegraSempreFalha())
+    with pytest.raises(dc.ArquivoInvalido) as erro:
+        cadeia.validar(caminho)
+    assert "regra extra" in str(erro.value)

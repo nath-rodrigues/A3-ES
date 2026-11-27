@@ -12,6 +12,7 @@ Uso:
 import csv
 import os
 import sys
+from abc import ABC, abstractmethod
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -75,23 +76,63 @@ def _abrir_csv(caminho):
     raise ArquivoInvalido("Não foi possível ler a codificação do arquivo.")
 
 
-def validar_arquivo(caminho):
-    """Confere extensão e colunas obrigatórias. Devolve True se estiver tudo ok."""
-    if not str(caminho).lower().endswith(".csv"):
-        raise ArquivoInvalido(f"O arquivo precisa ter extensão .csv: {caminho}")
+class RegraValidacao(ABC):
+    """Elo da cadeia de validação (padrão Chain of Responsibility).
 
-    try:
+    Cada regra confere uma coisa. Se estiver ok, passa o arquivo para a
+    próxima regra; se não, levanta ArquivoInvalido e a cadeia para ali."""
+
+    def __init__(self):
+        self._proxima = None
+
+    def encadear(self, proxima):
+        """Define a próxima regra e a devolve, para encadear em sequência."""
+        self._proxima = proxima
+        return proxima
+
+    def validar(self, caminho):
+        self._verificar(caminho)
+        if self._proxima is not None:
+            self._proxima.validar(caminho)
+
+    @abstractmethod
+    def _verificar(self, caminho):
+        """Levanta ArquivoInvalido se o arquivo não passar nesta regra."""
+
+
+class RegraExtensaoCsv(RegraValidacao):
+    def _verificar(self, caminho):
+        if not str(caminho).lower().endswith(".csv"):
+            raise ArquivoInvalido(f"O arquivo precisa ter extensão .csv: {caminho}")
+
+
+class RegraArquivoExiste(RegraValidacao):
+    def _verificar(self, caminho):
+        if not os.path.isfile(caminho):
+            raise ArquivoInvalido(f"Arquivo não encontrado: {caminho}")
+
+
+class RegraColunasObrigatorias(RegraValidacao):
+    def _verificar(self, caminho):
         with _abrir_csv(caminho) as arquivo:
             cabecalho = next(csv.reader(arquivo, delimiter=DELIMITADOR), [])
-    except FileNotFoundError:
-        raise ArquivoInvalido(f"Arquivo não encontrado: {caminho}")
+        faltando = [c for c in COLUNAS_OBRIGATORIAS if c not in cabecalho]
+        if faltando:
+            raise ArquivoInvalido(
+                "CSV incompatível. Colunas faltando: " + ", ".join(faltando)
+            )
 
-    faltando = [c for c in COLUNAS_OBRIGATORIAS if c not in cabecalho]
-    if faltando:
-        raise ArquivoInvalido(
-            "CSV incompatível. Colunas faltando: " + ", ".join(faltando)
-        )
 
+def montar_cadeia_validacao():
+    """Monta a cadeia na ordem: extensão -> existência -> colunas."""
+    primeira = RegraExtensaoCsv()
+    primeira.encadear(RegraArquivoExiste()).encadear(RegraColunasObrigatorias())
+    return primeira
+
+
+def validar_arquivo(caminho):
+    """Roda a cadeia de regras. Devolve True se o arquivo passar em todas."""
+    montar_cadeia_validacao().validar(caminho)
     print("Arquivo válido: validação concluída com sucesso.")
     return True
 
