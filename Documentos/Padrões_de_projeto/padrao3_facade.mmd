@@ -1,0 +1,44 @@
+classDiagram
+    direction LR
+    class AnalisadorDespesas {
+        <<fachada>>
+        +exportadores : list
+        +analisar(argumentos) int
+    }
+    class Entrada {
+        <<funções>>
+        pegar_caminho()
+        pedir_orgaos()
+    }
+    class Validacao {
+        <<funções>>
+        validar_arquivo()
+    }
+    class Leitura {
+        <<funções>>
+        ler_dados()
+    }
+    class Filtro {
+        <<funções>>
+        filtrar_orgaos()
+    }
+    class Processamento {
+        <<funções>>
+        converter_valor()
+        somar_por_orgao()
+    }
+    class Exportador {
+        <<abstract>>
+        +exportar(resumo)*
+    }
+    class main {
+        <<função>>
+        main(argumentos) int
+    }
+    main --> AnalisadorDespesas : cria e chama analisar()
+    AnalisadorDespesas ..> Entrada
+    AnalisadorDespesas ..> Validacao
+    AnalisadorDespesas ..> Leitura
+    AnalisadorDespesas ..> Filtro
+    AnalisadorDespesas ..> Processamento
+    AnalisadorDespesas o--> Exportador

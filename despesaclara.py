@@ -1,10 +1,15 @@
 """
-DespesaClara - Analisador de execução de despesa por órgão (Sprint 3)
+DespesaClara - Analisador de execução de despesa por órgão (Sprint 4)
 
 Fluxo do programa (ver docs/Arquitetura.md):
 
     ENTRADA -> VALIDAÇÃO -> LEITURA -> FILTRO -> PROCESSAMENTO -> SAÍDA
 
+Padrões de projeto aplicados na Sprint 4 (ver Documentos/Padroes_de_Projeto.md):
+    - Chain of Responsibility: regras de validação do arquivo (RegraValidacao)
+    - Strategy: formas de entregar o resultado (Exportador)
+    - Facade: AnalisadorDespesas esconde o pipeline atrás de um único método
+    
 Uso:
     python despesaclara.py caminho/do/arquivo.csv
     python despesaclara.py            (o programa pergunta o caminho)
@@ -306,29 +311,55 @@ def imprimir_resumo(resumo):
     ExportadorTerminal().exportar(resumo)
 
 
+
+
+
+
+
+
+
+# --------------------------------------------------------------------------
+# Fachada do pipeline (padrão Facade)
+# --------------------------------------------------------------------------
+class AnalisadorDespesas:
+    """Ponto único de entrada do sistema: esconde a ordem das etapas
+    (entrada, validação, leitura, filtro, processamento e saída).
+
+    Os exportadores podem ser trocados na criação (injeção da Strategy)."""
+
+    def __init__(self, exportadores=None):
+        if exportadores is None:
+            exportadores = [ExportadorCsv(), ExportadorTerminal()]
+        self.exportadores = exportadores
+
+    def analisar(self, argumentos):
+        """Roda o fluxo completo. Devolve 0 se deu certo e 1 se houve erro."""
+        try:
+            caminho = pegar_caminho(argumentos)
+            validar_arquivo(caminho)
+            dados = ler_dados(caminho)
+            orgaos = pedir_orgaos()
+            dados = filtrar_orgaos(dados, orgaos)
+            if not dados:
+                print("Nenhuma linha encontrada para os órgãos informados.")
+                return 1
+            resumo = somar_por_orgao(dados)
+        except (ArquivoInvalido, OperacaoCancelada) as erro:
+            print(f"Erro: {erro}")
+            return 1
+
+        for exportador in self.exportadores:
+            exportador.exportar(resumo)
+        return 0
+
+
 # --------------------------------------------------------------------------
 # Programa principal
 # --------------------------------------------------------------------------
 def main(argumentos=None):
     if argumentos is None:
         argumentos = sys.argv[1:]
-    try:
-        caminho = pegar_caminho(argumentos)
-        validar_arquivo(caminho)
-        dados = ler_dados(caminho)
-        orgaos = pedir_orgaos()
-        dados = filtrar_orgaos(dados, orgaos)
-        if not dados:
-            print("Nenhuma linha encontrada para os órgãos informados.")
-            return 1
-        resumo = somar_por_orgao(dados)
-    except (ArquivoInvalido, OperacaoCancelada) as erro:
-        print(f"Erro: {erro}")
-        return 1
-
-    salvar_relatorio(resumo)
-    imprimir_resumo(resumo)
-    return 0
+    return AnalisadorDespesas().analisar(argumentos)
 
 
 if __name__ == "__main__":

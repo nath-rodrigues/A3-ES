@@ -416,3 +416,34 @@ def test_padrao_strategy_exportadores_seguem_a_mesma_interface(tmp_path, capsys)
         exportador.exportar(_resumo_exemplo())
     assert "TOTAL" in capsys.readouterr().out
     assert len(list(tmp_path.glob("relatorio_*.csv"))) == 1
+    
+    
+    
+
+def test_padrao_facade_usa_os_exportadores_recebidos(tmp_path, monkeypatch):
+    """Facade + Strategy: o analisador entrega o resumo a qualquer exportador
+    injetado, sem gravar arquivo nem imprimir tabela."""
+
+    class ExportadorFalso(dc.Exportador):
+        def __init__(self):
+            self.recebido = None
+
+        def exportar(self, resumo):
+            self.recebido = resumo
+
+    colunas = ["Código Órgão Superior"] + COLUNAS_OBRIGATORIAS
+    entrada = _criar_csv(
+        tmp_path / "d.csv", colunas,
+        [["26000", "Ministério da Educação", "10,00", "5,00", "1,00"]],
+    )
+    monkeypatch.setattr("builtins.input", lambda *_: "26000")
+    falso = ExportadorFalso()
+
+    assert dc.AnalisadorDespesas([falso]).analisar([entrada]) == 0
+    assert falso.recebido["Ministério da Educação"]["pago"] == Decimal("1.00")
+
+
+def test_padrao_facade_devolve_1_quando_arquivo_invalido(capsys):
+    """Facade: erros esperados viram código de saída 1, sem traceback."""
+    assert dc.AnalisadorDespesas().analisar(["dados.txt"]) == 1
+    assert "Erro" in capsys.readouterr().out

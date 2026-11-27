@@ -52,3 +52,20 @@ fluxo. Nos testes, um exportador falso permite verificar o resumo sem criar
 arquivo nem imprimir (`test_padrao_facade_usa_os_exportadores_recebidos`).
 
 ![Diagrama Strategy](padrao2_strategy.png)
+
+## Padrão 3 - Facade (fluxo do programa)
+
+**Onde:** `AnalisadorDespesas.analisar`, chamado por `main`.
+
+**Por que:** o sistema é um pipeline de seis componentes (ver
+`Arquitetura.md`) que precisam rodar numa ordem certa e com o mesmo
+tratamento de erros. A fachada oferece um único método, `analisar(argumentos)`,
+que esconde essa ordem. Quem usa o sistema (o `main`, os testes ou, no
+futuro, outro programa) não precisa conhecer as etapas internas. Os erros
+esperados (`ArquivoInvalido`, `OperacaoCancelada`) são tratados ali e viram
+código de saída 1.
+
+![Diagrama Facade](padrao3_facade.png)
+
+Os blocos Entrada, Validação, Leitura, Filtro e Processamento do diagrama são
+os componentes da `Arquitetura.md` (funções do módulo), não classes.
