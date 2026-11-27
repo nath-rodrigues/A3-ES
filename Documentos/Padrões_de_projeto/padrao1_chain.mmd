@@ -1,0 +1,32 @@
+classDiagram
+    direction LR
+    class RegraValidacao {
+        <<abstract>>
+        -_proxima : RegraValidacao
+        +encadear(proxima) RegraValidacao
+        +validar(caminho)
+        #_verificar(caminho)*
+    }
+    class RegraExtensaoCsv {
+        #_verificar(caminho)
+    }
+    class RegraArquivoExiste {
+        #_verificar(caminho)
+    }
+    class RegraColunasObrigatorias {
+        #_verificar(caminho)
+    }
+    class ArquivoInvalido {
+        <<exception>>
+    }
+    class despesaclara {
+        <<módulo>>
+        +montar_cadeia_validacao() RegraValidacao
+        +validar_arquivo(caminho) bool
+    }
+    RegraValidacao <|-- RegraExtensaoCsv
+    RegraValidacao <|-- RegraArquivoExiste
+    RegraValidacao <|-- RegraColunasObrigatorias
+    RegraValidacao o--> RegraValidacao : _proxima
+    RegraValidacao ..> ArquivoInvalido : levanta
+    despesaclara ..> RegraExtensaoCsv : monta e chama
