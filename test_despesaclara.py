@@ -278,6 +278,11 @@ def test_hu3_ca3_converte_valor_no_padrao_brasileiro():
     """HU3 CA3: '1.234.567,89' vira número antes da soma."""
     assert dc.converter_valor("1.234.567,89") == Decimal("1234567.89")
 
+def test_hu3_ca3_converte_valor_negativo_do_portal_com_espaco():
+    """HU3 CA3: o Portal escreve negativos como '- 1.048.371,52' (com espaço)."""
+    assert dc.converter_valor("- 1.048.371,52") == Decimal("-1048371.52")
+    assert dc.converter_valor("-5,00") == Decimal("-5.00")
+
 
 def test_hu3_ca4_campo_vazio_vira_zero():
     """HU3 CA4: campo vazio ou nulo conta como 0.00."""
@@ -400,3 +405,14 @@ def test_padrao_chain_aceita_nova_regra_sem_mexer_nas_outras(tmp_path):
     with pytest.raises(dc.ArquivoInvalido) as erro:
         cadeia.validar(caminho)
     assert "regra extra" in str(erro.value)
+
+
+def test_padrao_strategy_exportadores_seguem_a_mesma_interface(tmp_path, capsys):
+    """Strategy: terminal e CSV são Exportador e aceitam o mesmo resumo
+    pela mesma chamada (exportar)."""
+    exportadores = [dc.ExportadorTerminal(), dc.ExportadorCsv(tmp_path)]
+    for exportador in exportadores:
+        assert isinstance(exportador, dc.Exportador)
+        exportador.exportar(_resumo_exemplo())
+    assert "TOTAL" in capsys.readouterr().out
+    assert len(list(tmp_path.glob("relatorio_*.csv"))) == 1

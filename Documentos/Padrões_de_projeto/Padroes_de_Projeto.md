@@ -37,3 +37,18 @@ mostra isso.
 adiante (não existe elo que "resolve" o pedido). É a forma usada em validações.
 
 ![Diagrama Chain of Responsibility](padrao1_chain.png)
+
+## Padrão 2 - Strategy (saída do resultado)
+
+**Onde:** `Exportador` (interface), `ExportadorCsv`, `ExportadorTerminal`,
+usados por `AnalisadorDespesas`.
+
+**Por que:** as HU4 (CSV) e HU5 (terminal) fazem a mesma coisa em essência:
+receber o resumo por órgão e entregá-lo ao usuário, só que de jeitos
+diferentes. Cada jeito virou uma estratégia com o mesmo método `exportar(resumo)`.
+O analisador percorre a lista de exportadores sem saber qual é qual. Para um
+novo formato (JSON, por exemplo) criamos mais uma classe, sem alterar o
+fluxo. Nos testes, um exportador falso permite verificar o resumo sem criar
+arquivo nem imprimir (`test_padrao_facade_usa_os_exportadores_recebidos`).
+
+![Diagrama Strategy](padrao2_strategy.png)

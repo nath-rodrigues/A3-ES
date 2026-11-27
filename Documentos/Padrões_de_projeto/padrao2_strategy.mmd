@@ -1,0 +1,32 @@
+classDiagram
+    direction LR
+    class Exportador {
+        <<abstract>>
+        +exportar(resumo)*
+    }
+    class ExportadorCsv {
+        +pasta
+        +exportar(resumo) str
+    }
+    class ExportadorTerminal {
+        +LARGURA_VALOR = 20
+        +exportar(resumo)
+        -_linha(rotulo, valores) str
+    }
+    class AnalisadorDespesas {
+        +exportadores : list
+        +analisar(argumentos) int
+    }
+    class despesaclara {
+        <<módulo>>
+        +salvar_relatorio(resumo, pasta)
+        +imprimir_resumo(resumo)
+        +formatar_moeda(valor)
+        +abreviar_nome(nome)
+    }
+    Exportador <|-- ExportadorCsv
+    Exportador <|-- ExportadorTerminal
+    AnalisadorDespesas o--> "1..*" Exportador : usa (contexto)
+    despesaclara ..> ExportadorCsv : atalho
+    despesaclara ..> ExportadorTerminal : atalho
+    ExportadorTerminal ..> despesaclara : formatar_moeda

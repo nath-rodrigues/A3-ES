@@ -9,10 +9,11 @@ Uso:
     python despesaclara.py caminho/do/arquivo.csv
     python despesaclara.py            (o programa pergunta o caminho)
 """
+from abc import ABC, abstractmethod
 import csv
 import os
+import re
 import sys
-from abc import ABC, abstractmethod
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
@@ -28,6 +29,11 @@ COLUNAS_OBRIGATORIAS = [
 ]
 COLUNA_ORGAO = "Órgão Superior"
 COLUNA_CODIGO = "Código Órgão Superior"
+COLUNAS_ESTAGIOS = {
+    "empenhado": "Valor Empenhado",
+    "liquidado": "Valor Liquidado",
+    "pago": "Valor Pago",
+}
 CABECALHO_RELATORIO = ["Órgão", "Total Empenhado", "Total Liquidado", "Total Pago"]
 LARGURA_ORGAO = 50
 ZERO = Decimal("0.00")
@@ -178,8 +184,9 @@ def filtrar_orgaos(dados, orgaos):
 # Componente 5 - Processamento (HU3)
 # --------------------------------------------------------------------------
 def converter_valor(texto):
-    """Converte '1.234,56' (padrão brasileiro) para Decimal. Vazio vira 0.00."""
-    texto = (texto or "").replace("R$", "").strip()
+    """Converte '1.234,56' (padrão brasileiro) para Decimal. Vazio vira 0.00.
+    Aceita negativos do Portal, que vêm com espaço: '- 1.234,56'."""
+    texto = re.sub(r"\s+", "", (texto or "").replace("R$", ""))
     if texto == "":
         return ZERO
     try:
@@ -194,12 +201,9 @@ def somar_por_orgao(dados):
     resumo = {}
     for linha in dados:
         orgao = linha[COLUNA_ORGAO].strip()
-        total = resumo.setdefault(
-            orgao, {"empenhado": ZERO, "liquidado": ZERO, "pago": ZERO}
-        )
-        total["empenhado"] += converter_valor(linha["Valor Empenhado"])
-        total["liquidado"] += converter_valor(linha["Valor Liquidado"])
-        total["pago"] += converter_valor(linha["Valor Pago"])
+        total = resumo.setdefault(orgao, {estagio: ZERO for estagio in COLUNAS_ESTAGIOS})
+        for estagio, coluna in COLUNAS_ESTAGIOS.items():
+            total[estagio] += converter_valor(linha[coluna])
     return resumo
 
 
@@ -209,34 +213,6 @@ def somar_por_orgao(dados):
 def _formatar_decimal(valor):
     """1500250.00 -> '1500250,00' (para o CSV)."""
     return f"{valor:.2f}".replace(".", ",")
-
-
-def salvar_relatorio(resumo, pasta="."):
-    """Grava relatorio_<data>.csv na pasta e devolve o caminho. Se não der
-    para gravar, avisa o usuário e devolve None."""
-    nome = "relatorio_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".csv"
-    caminho = os.path.join(os.path.abspath(pasta), nome)
-    try:
-        with open(caminho, "w", newline="", encoding="utf-8-sig") as arquivo:
-            escritor = csv.writer(arquivo, delimiter=DELIMITADOR)
-            escritor.writerow(CABECALHO_RELATORIO)
-            for orgao, total in resumo.items():
-                escritor.writerow(
-                    [
-                        orgao,
-                        _formatar_decimal(total["empenhado"]),
-                        _formatar_decimal(total["liquidado"]),
-                        _formatar_decimal(total["pago"]),
-                    ]
-                )
-    except PermissionError:
-        print(
-            f"Erro: sem permissão para gravar {caminho}. "
-            "Se o arquivo estiver aberto em outro programa, feche-o e tente de novo."
-        )
-        return None
-    print(f"Relatório salvo em: {caminho}")
-    return caminho
 
 
 def formatar_moeda(valor):
@@ -253,34 +229,81 @@ def abreviar_nome(nome, limite=LARGURA_ORGAO):
     return nome[: limite - 3] + "..."
 
 
-def imprimir_resumo(resumo):
+class Exportador(ABC):
+    """Estratégia de saída (padrão Strategy): recebe o resumo e o entrega
+    de um jeito específico. Novos formatos = novas subclasses."""
+
+    @abstractmethod
+    def exportar(self, resumo):
+        """Entrega o resumo ao usuário."""
+
+
+class ExportadorCsv(Exportador):
+    """Grava relatorio_<data>.csv na pasta e devolve o caminho. Se não der
+    para gravar, avisa o usuário e devolve None."""
+
+    def __init__(self, pasta="."):
+        self.pasta = pasta
+
+    def exportar(self, resumo):
+        nome = "relatorio_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".csv"
+        caminho = os.path.join(os.path.abspath(self.pasta), nome)
+        try:
+            with open(caminho, "w", newline="", encoding="utf-8-sig") as arquivo:
+                escritor = csv.writer(arquivo, delimiter=DELIMITADOR)
+                escritor.writerow(CABECALHO_RELATORIO)
+                for orgao, total in resumo.items():
+                    escritor.writerow(
+                        [orgao] + [_formatar_decimal(total[e]) for e in COLUNAS_ESTAGIOS]
+                    )
+        except PermissionError:
+            print(
+                f"Erro: sem permissão para gravar {caminho}. "
+                "Se o arquivo estiver aberto em outro programa, feche-o e tente de novo."
+            )
+            return None
+        print(f"Relatório salvo em: {caminho}")
+        return caminho
+
+
+class ExportadorTerminal(Exportador):
     """Mostra a tabela comparativa no terminal, com uma linha de total."""
-    largura_valor = 20
-    cabecalho = (
-        f"{'Órgão':<{LARGURA_ORGAO}} {'Empenhado':>{largura_valor}} "
-        f"{'Liquidado':>{largura_valor}} {'Pago':>{largura_valor}}"
-    )
-    print(cabecalho)
-    print("-" * len(cabecalho))
 
-    total = {"empenhado": ZERO, "liquidado": ZERO, "pago": ZERO}
-    for orgao, valores in resumo.items():
-        print(
-            f"{abreviar_nome(orgao):<{LARGURA_ORGAO}} "
-            f"{formatar_moeda(valores['empenhado']):>{largura_valor}} "
-            f"{formatar_moeda(valores['liquidado']):>{largura_valor}} "
-            f"{formatar_moeda(valores['pago']):>{largura_valor}}"
+    LARGURA_VALOR = 20
+
+    def exportar(self, resumo):
+        largura = self.LARGURA_VALOR
+        cabecalho = (
+            f"{'Órgão':<{LARGURA_ORGAO}} {'Empenhado':>{largura}} "
+            f"{'Liquidado':>{largura}} {'Pago':>{largura}}"
         )
-        for chave in total:
-            total[chave] += valores[chave]
+        print(cabecalho)
+        print("-" * len(cabecalho))
 
-    print("-" * len(cabecalho))
-    print(
-        f"{'TOTAL':<{LARGURA_ORGAO}} "
-        f"{formatar_moeda(total['empenhado']):>{largura_valor}} "
-        f"{formatar_moeda(total['liquidado']):>{largura_valor}} "
-        f"{formatar_moeda(total['pago']):>{largura_valor}}"
-    )
+        total = {estagio: ZERO for estagio in COLUNAS_ESTAGIOS}
+        for orgao, valores in resumo.items():
+            print(self._linha(abreviar_nome(orgao), valores))
+            for estagio in total:
+                total[estagio] += valores[estagio]
+
+        print("-" * len(cabecalho))
+        print(self._linha("TOTAL", total))
+
+    def _linha(self, rotulo, valores):
+        colunas = " ".join(
+            f"{formatar_moeda(valores[e]):>{self.LARGURA_VALOR}}" for e in COLUNAS_ESTAGIOS
+        )
+        return f"{rotulo:<{LARGURA_ORGAO}} {colunas}"
+
+
+def salvar_relatorio(resumo, pasta="."):
+    """Atalho para ExportadorCsv (mantém a interface usada pelos testes)."""
+    return ExportadorCsv(pasta).exportar(resumo)
+
+
+def imprimir_resumo(resumo):
+    """Atalho para ExportadorTerminal (mantém a interface usada pelos testes)."""
+    ExportadorTerminal().exportar(resumo)
 
 
 # --------------------------------------------------------------------------
