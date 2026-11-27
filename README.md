@@ -3,10 +3,10 @@
 Analisador de execução de despesa pública federal por órgão (CSV do Portal da Transparência).
 Projeto da disciplina de Engenharia de Software (UTFPR).
 
-- Sprint 1: `Descricao.MD`
-- Sprint 2: `Historias_de_usuarios.md` e `test_despesaclara.py`
-- Sprint 3: `despesaclara.py` e `docs/Arquitetura.md`
-- Sprint 4: `Documentos/Padroes_de_Projeto.md` (3 padrões, diagramas e refatoração)
+- Sprint 1: `Documentos/Descricao.md`
+- Sprint 2: `Documentos/Historias_de_usuarios.md` e `test_despesaclara.py`
+- Sprint 3: `despesaclara.py` e `Documentos/Arquitetura.md`
+- Sprint 4: `Documentos/Padrões_de_projeto/Padroes_de_Projeto.md` (3 padrões, diagramas e refatoração)
 
 ## Como rodar
 

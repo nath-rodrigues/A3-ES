@@ -1,11 +1,11 @@
 """
 DespesaClara - Analisador de execução de despesa por órgão (Sprint 4)
 
-Fluxo do programa (ver docs/Arquitetura.md):
+Fluxo do programa (ver Documentos/Arquitetura.md):
 
     ENTRADA -> VALIDAÇÃO -> LEITURA -> FILTRO -> PROCESSAMENTO -> SAÍDA
 
-Padrões de projeto aplicados na Sprint 4 (ver Documentos/Padroes_de_Projeto.md):
+Padrões de projeto aplicados na Sprint 4 (ver Documentos/Padrões_de_projeto/Padroes_de_Projeto.md):
     - Chain of Responsibility: regras de validação do arquivo (RegraValidacao)
     - Strategy: formas de entregar o resultado (Exportador)
     - Facade: AnalisadorDespesas esconde o pipeline atrás de um único método
